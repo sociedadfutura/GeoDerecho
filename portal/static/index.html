@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GeoDerecho · Geoportal de hechos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230ea5e9'/><text x='16' y='22' font-size='14' font-family='Segoe UI' font-weight='bold' text-anchor='middle' fill='white'>GD</text></svg>" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">GD</span>
+      <div>
+        <h1>GeoDerecho · Hechos</h1>
+        <p>Mapa de sucesos con fuente y fotografía</p>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="top-actions">
+      <span class="status-dot" id="conn"></span>
+      <button class="ghost" id="btn-ingesta" hidden>Ingesta</button>
+      <button class="ghost" id="btn-reportes" hidden>Reportes <span class="badge" id="reportes-badge" hidden>0</span></button>
+      <button class="ghost" id="btn-bitacora" hidden>Bitácora</button>
+      <button class="ghost" id="btn-usuarios" hidden>Usuarios</button>
+      <button class="primary" id="btn-nuevo" hidden>+ Nuevo hecho</button>
+      <button class="ghost" id="btn-reset">Limpiar filtros</button>
+      <div class="user-chip" id="user-chip" hidden>
+        <span id="user-name"></span>
+        <button class="ghost" id="btn-cuenta">Mi cuenta</button>
+        <button class="ghost" id="btn-salir">Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="filters">
+        <input type="search" id="q" placeholder="Buscar dirección, municipio, barrio…" autocomplete="off" />
+        <div class="filter-grid">
+          <label>Tipo
+            <select id="tipo"><option value="">Todos</option></select>
+          </label>
+          <label>Gravedad
+            <select id="gravedad">
+              <option value="">Todas</option>
+              <option value="muerte">Muerte</option>
+              <option value="alta">Alta</option>
+              <option value="media">Media</option>
+              <option value="baja">Baja</option>
+            </select>
+          </label>
+          <label>Departamento
+            <select id="depto"><option value="">Todos</option></select>
+          </label>
+          <label>Estado QA
+            <select id="estado">
+              <option value="">Todos</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="automatico">Automático</option>
+              <option value="revisado">Revisado (público)</option>
+              <option value="rechazado">Rechazado</option>
+            </select>
+          </label>
+        </div>
+        <div class="filter-row">
+          <label class="check"><input type="checkbox" id="con-foto" /> Solo con foto</label>
+          <label class="check"><input type="checkbox" id="multi-fuente" /> Varias fuentes</label>
+          <span class="result-count" id="count">—</span>
+        </div>
+      </div>
+
+      <div class="legend" id="legend"></div>
+      <div class="event-list" id="event-list"></div>
+    </aside>
+
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div class="map-hint" id="map-hint">Haz clic en un punto para ver su ficha.</div>
+      <div class="empty-map" id="empty-map" hidden>
+        <strong>Sin resultados</strong>
+        <span>Ajusta los filtros para ver hechos.</span>
+      </div>
+    </main>
+
+    <aside class="drawer" id="drawer" hidden>
+      <button class="drawer-close" id="drawer-close" title="Cerrar">×</button>
+      <div class="drawer-body" id="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- ===================== Sesión ===================== -->
+  <div class="overlay" id="login-overlay" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="login-title">Entrar al geoportal</h2>
+      </div>
+      <form id="login-form" class="form">
+        <label>Usuario
+          <input id="login-usuario" autocomplete="username" autocapitalize="none" required />
+        </label>
+        <label>Contraseña
+          <input id="login-password" type="password" autocomplete="current-password" required />
+        </label>
+        <p class="hint" id="login-hint">Usa tu cuenta del geoportal.</p>
+        <button class="primary" type="submit">Entrar</button>
+      </form>
+      <form id="bootstrap-form" class="form" hidden>
+        <p class="hint">Primera vez: crea la cuenta administradora. Elige una contraseña que recuerdes; se guarda cifrada.</p>
+        <label>Usuario <input id="boot-usuario" value="admin" autocapitalize="none" required /></label>
+        <label>Nombre <input id="boot-nombre" placeholder="Tu nombre" /></label>
+        <label>Contraseña <input id="boot-password" type="password" minlength="8" required /></label>
+        <label>Repetir contraseña <input id="boot-password2" type="password" minlength="8" required /></label>
+        <button class="primary" type="submit">Crear cuenta y entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="password-overlay" hidden>
+    <div class="modal modal-sm">
+      <div class="modal-head"><h2>Cambiar contraseña</h2>
+        <button class="icon-btn" id="password-cerrar" hidden>×</button></div>
+      <form id="password-form" class="form">
+        <p class="hint" id="password-hint">Por seguridad, cambia la contraseña temporal.</p>
+        <label>Contraseña actual <input id="password-actual" type="password" autocomplete="current-password" required /></label>
+        <label>Contraseña nueva <input id="password-nueva" type="password" minlength="8" autocomplete="new-password" required /></label>
+        <label>Repetir nueva <input id="password-nueva2" type="password" minlength="8" required /></label>
+        <button class="primary" type="submit">Guardar contraseña</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== Formulario de hechos ===================== -->
+  <div class="overlay" id="form-overlay" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2 id="form-title">Nuevo hecho</h2>
+        <button class="icon-btn" id="form-cerrar" type="button">×</button>
+      </div>
+      <div class="wizard-steps" id="form-steps"></div>
+      <form id="evento-form" class="form" autocomplete="off">
+        <input type="hidden" id="f-id" />
+
+        <section data-paso="1" class="paso">
+          <div class="grid2">
+            <label class="full">Título del hecho <input id="f-titulo" maxlength="300" /></label>
+            <label>Tipo <select id="f-tipo"></select></label>
+            <label>Gravedad <select id="f-gravedad"></select></label>
+            <label>Subtipo <input id="f-subtipo" maxlength="120" placeholder="homicidio, femicidio…" /></label>
+            <label>Fecha del hecho <input id="f-fecha" type="date" /></label>
+            <label>Precisión de la fecha <select id="f-precision"></select></label>
+            <label>Muertes <input id="f-muertes" type="number" min="0" step="1" /></label>
+            <label>Heridos <input id="f-heridos" type="number" min="0" step="1" /></label>
+            <label>Víctimas <input id="f-victimas" type="number" min="0" step="1" /></label>
+            <label class="full">Detalle
+              <textarea id="f-detalle" rows="5" maxlength="20000" placeholder="Relato limpio y estructurado del hecho…"></textarea>
+            </label>
+            <label class="full">Enlace de la fuente
+              <input id="f-fuente" type="url" maxlength="1000" placeholder="https://…" />
+            </label>
+          </div>
+          <details class="reservado" id="f-personas-wrap">
+            <summary>Personas del hecho (víctimas, agresores, fallecidos…)</summary>
+            <div class="personas-head">
+              <span class="hint">Dato reservado: solo lo ve quien tenga permiso.</span>
+              <button type="button" class="ghost" id="f-persona-add">+ Añadir persona</button>
+            </div>
+            <div id="f-personas" class="personas-form"></div>
+          </details>
+        </section>
+
+        <section data-paso="2" class="paso" hidden>
+          <p class="hint">Haz clic en el mapa para marcar el punto, o escribe las coordenadas. La dirección textual se guarda tal cual la nota.</p>
+          <div class="grid2">
+            <label class="full">Dirección registrada <input id="f-direccion" maxlength="500" /></label>
+            <label>Departamento <select id="f-depto"></select></label>
+            <label>Municipio <select id="f-municipio"></select></label>
+            <label>Barrio <input id="f-barrio" maxlength="160" list="lista-barrios" /></label>
+            <label>Latitud <input id="f-lat" type="number" step="any" placeholder="12.1364" /></label>
+            <label>Longitud <input id="f-lon" type="number" step="any" placeholder="-86.2514" /></label>
+          </div>
+          <datalist id="lista-barrios"></datalist>
+          <div class="map-pick" id="form-map"></div>
+          <p class="hint" id="f-punto-info"></p>
+        </section>
+
+        <section data-paso="3" class="paso" hidden>
+          <div id="f-fotos" class="fotos-grid"></div>
+          <label class="full file-label">Agregar foto
+            <input id="f-foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
+          </label>
+          <p class="hint">Se comprimen antes de subir (máx. 1.600 px, calidad 80). En un hecho nuevo se guardan al guardar.</p>
+        </section>
+
+        <section data-paso="4" class="paso" hidden>
+          <div id="f-resumen" class="resumen"></div>
+          <label class="check" id="f-publicar-wrap">
+            <input type="checkbox" id="f-publicar" /> Publicar ahora (aparece en el mapa público)
+          </label>
+          <p class="hint" id="f-publicar-nota"></p>
+        </section>
+
+        <div class="wizard-nav">
+          <button type="button" class="ghost" id="form-atras">← Atrás</button>
+          <span class="wizard-pos" id="form-pos"></span>
+          <button type="button" class="primary" id="form-siguiente">Siguiente →</button>
+          <button type="submit" class="primary" id="form-guardar" hidden>Guardar hecho</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== Moderación de reportes ===================== -->
+  <div class="overlay" id="reportes-overlay" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2>Reportes del público</h2>
+        <button class="icon-btn" id="reportes-cerrar" type="button">×</button>
+      </div>
+      <div class="tabs" id="reportes-tabs"></div>
+      <div class="split">
+        <div class="lista-panel" id="reportes-lista"></div>
+        <div class="detalle-panel" id="reportes-detalle">
+          <p class="hint">Elige un reporte de la lista.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== Cuentas y permisos ===================== -->
+  <div class="overlay" id="usuarios-overlay" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2>Cuentas y permisos</h2>
+        <button class="icon-btn" id="usuarios-cerrar" type="button">×</button>
+      </div>
+      <div id="usuarios-lista" class="usuarios-lista"></div>
+      <h3 id="cuenta-form-title">Nueva cuenta</h3>
+      <form id="cuenta-form" class="form">
+        <input type="hidden" id="c-id" />
+        <div class="grid2">
+          <label>Usuario <input id="c-usuario" placeholder="nombre.apellido" autocapitalize="none" /></label>
+          <label>Nombre <input id="c-nombre" /></label>
+        </div>
+        <div class="permisos-grid" id="c-permisos"></div>
+        <label class="check"><input type="checkbox" id="c-activo" checked /> Cuenta activa</label>
+        <div class="row">
+          <button class="primary" type="submit" id="c-guardar">Crear cuenta</button>
+          <button class="ghost" type="button" id="c-cancelar" hidden>Cancelar edición</button>
+          <span class="hint" id="c-resultado"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== Bitácora y papelera ===================== -->
+  <div class="overlay" id="bitacora-overlay" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2>Bitácora</h2>
+        <button class="icon-btn" id="bitacora-cerrar" type="button">×</button>
+      </div>
+      <div class="tabs" id="bitacora-tabs"></div>
+      <div id="bitacora-contenido" class="bitacora-lista"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- ===================== Ingesta de noticias ===================== -->
+  <div class="overlay" id="ingesta-overlay" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2>Ingesta de noticias</h2>
+        <button class="icon-btn" id="ingesta-cerrar" type="button">×</button>
+      </div>
+      <div class="form">
+        <div class="grid2">
+          <label>Desde <input id="ing-desde" type="date" /></label>
+          <label>Hasta <input id="ing-hasta" type="date" /></label>
+          <label>Límite (vacío = todo el rango)
+            <input id="ing-limite" type="number" min="0" placeholder="30 por defecto" />
+          </label>
+          <div class="ingesta-opciones">
+            <label class="check"><input type="checkbox" id="ing-reprocesar" /> Reprocesar sin_evento/error</label>
+            <label class="check"><input type="checkbox" id="ing-dry" /> Dry-run (no escribe nada)</label>
+          </div>
+        </div>
+        <p class="hint">Sin fechas se procesan las últimas 48 h. Con rango se procesa solo ese rango (America/Managua, ambas inclusive).</p>
+        <div class="row">
+          <button class="primary" type="button" id="ing-iniciar">Iniciar ingesta</button>
+          <span class="hint" id="ing-estado"></span>
+          <button class="btn-reject" type="button" id="ing-cancelar" hidden>Cancelar</button>
+        </div>
+        <pre class="ingesta-log" id="ing-log" hidden></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/gestion.js"></script>
+</body>
+</html>
