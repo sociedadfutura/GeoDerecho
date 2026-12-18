@@ -1,0 +1,10 @@
+﻿.env
+.venv
+data
+logs
+__pycache__
+*.pyc
+.git
+.vercel
+*.log
+node_modules
