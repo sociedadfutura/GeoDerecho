@@ -1,4 +1,4 @@
-"""
+﻿"""
 API de gestión del geoportal: cuentas, sesiones, formulario de hechos,
 fotos, publicación, bitácora, ajustes y moderación de reportes públicos.
 """
@@ -929,8 +929,11 @@ def cambiar_ajuste(clave: str, payload: Annotated[dict, Body()], request: Reques
 # ---------------------------------------------------------------------------
 # Ingesta de noticias lanzada desde el geoportal
 # ---------------------------------------------------------------------------
-LOGS = ROOT / "logs"
-LOGS.mkdir(parents=True, exist_ok=True)
+LOGS = Path('/tmp/geoderecho-logs') if os.environ.get('VERCEL') else (ROOT / "logs")
+try:
+    LOGS.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 
 def _fecha_arg(valor: Any, campo: str) -> str | None:
@@ -1285,3 +1288,4 @@ def captcha_activo() -> bool:
     if modo == "on":
         return True
     return bool(TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY)
+
