@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 from datetime import date, datetime
+from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlparse
 
@@ -1288,4 +1289,6 @@ def captcha_activo() -> bool:
     if modo == "on":
         return True
     return bool(TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY)
+
+
 
