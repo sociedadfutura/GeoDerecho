@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 from fastapi import (APIRouter, Body, Depends, File, Form, HTTPException, Query,
                      Request, Response, UploadFile)
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 
 from pipeline.media import extension_para, optimizar
 from portal import auth, storage
@@ -377,9 +378,11 @@ def auth_login(payload: Annotated[dict, Body()], request: Request,
 
 
 @router.post("/auth/logout")
-def auth_logout(request: Request, response: Response) -> dict[str, Any]:
-    auth.cerrar_sesion(request, response)
-    return {"ok": True}
+def auth_logout(request: Request) -> Response:
+    # Response explícita: garantiza que el Set-Cookie de borrado llegue al navegador.
+    respuesta = JSONResponse({"ok": True})
+    auth.cerrar_sesion(request, respuesta)
+    return respuesta
 
 
 @router.post("/auth/password")

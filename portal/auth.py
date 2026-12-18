@@ -96,10 +96,21 @@ def crear_sesion(cuenta_id: int, request: Request, response: Response) -> str:
 
 
 def cerrar_sesion(request: Request, response: Response) -> None:
+    """Cierra la sesión en la BD y borra la cookie con los mismos atributos.
+
+    La cookie se crea con ``secure=True`` cuando la petición viene por HTTPS.
+    Si al borrarla se omite ese atributo, el navegador puede conservarla y la
+    página vuelve a entrar con la cuenta anterior tras recargar.
+    """
     token = request.cookies.get(COOKIE)
-    if token:
-        execute("delete from public.sesiones where token_hash = %s", (hash_token(token),))
-    response.delete_cookie(COOKIE, path="/")
+    try:
+        if token:
+            execute("delete from public.sesiones where token_hash = %s", (hash_token(token),))
+    finally:
+        response.delete_cookie(
+            COOKIE, path="/", httponly=True, samesite="lax",
+            secure=request.url.scheme == "https",
+        )
 
 
 def cuenta_actual(request: Request) -> dict[str, Any] | None:

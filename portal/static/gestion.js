@@ -52,6 +52,8 @@
 
   /* ------------------------------------------------------------ sesión */
   function mostrarLogin() {
+    // Nunca dejar dos ventanas de sesión abiertas a la vez.
+    $("password-overlay").hidden = true;
     $("login-overlay").hidden = false;
     $("login-form").hidden = false;
     $("bootstrap-form").hidden = true;
@@ -70,6 +72,7 @@
   }
 
   function mostrarPassword(forzado) {
+    $("login-overlay").hidden = true;
     $("password-overlay").hidden = false;
     $("password-cerrar").hidden = Boolean(forzado);
     $("password-hint").textContent = forzado
@@ -101,6 +104,13 @@
 
   async function iniciar() {
     conectar();
+    // Si el usuario acaba de pulsar «Salir», pedir usuario y contraseña sí o sí,
+    // aunque la sesión siga viva en el servidor (cookie no borrada o caché).
+    if (sessionStorage.getItem("gd_salir") === "1") {
+      sessionStorage.removeItem("gd_salir");
+      GD.sesion = null;
+      return mostrarLogin();
+    }
     try {
       const estado = await (await fetch("/api/auth/estado")).json();
       if (estado.bootstrap) return mostrarBootstrap();
@@ -1042,6 +1052,7 @@
     });
     $("btn-cuenta").addEventListener("click", () => mostrarPassword(false));
     $("btn-salir").addEventListener("click", async () => {
+      sessionStorage.setItem("gd_salir", "1");
       try { await api("/api/auth/logout", { method: "POST" }); } catch { /* da igual */ }
       location.reload();
     });
